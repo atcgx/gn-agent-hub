@@ -1,0 +1,70 @@
+name: AI PR Reviewer
+
+# Trigger workflow on pull request creation or updates (new commits)
+on:
+  pull_request:
+    types: [opened, synchronize]
+
+# Permissions required for the GITHUB_TOKEN to post comments
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  # --- JOB 1: Unit Tests ---
+  # Validates application logic before consuming external API resources.
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Install Dependencies
+        # Install dependencies required for module imports during testing.
+        run: pip install requests openai
+
+      - name: Run Unit Tests
+        # Executes the mock-based test suite (test_ai_reviewer.py).
+        run: python test_ai_reviewer.py
+
+  # --- JOB 2: Code Review Agent ---
+  # Analyzes the diff and posts a review comment.
+  # This job is strictly gated by the success of the 'test' job.
+  review:
+    needs: test
+    runs-on: ubuntu-latest
+    # Skip execution on draft PRs to conserve API usage/costs.
+    if: github.event.pull_request.draft == false
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Install Dependencies
+        run: pip install requests openai
+
+      - name: Run AI Review Script
+        # Injects required secrets and context variables for the review agent.
+        # UPDATED: Now maps Azure Secrets instead of generic OpenAI Key
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          
+          # Azure OpenAI Configuration
+          AZURE_OPENAI_API_KEY: ${{ secrets.AZURE_OPENAI_API_KEY }}
+          AZURE_OPENAI_ENDPOINT: ${{ secrets.AZURE_OPENAI_ENDPOINT }}
+          AZURE_OPENAI_API_VERSION: ${{ secrets.AZURE_OPENAI_API_VERSION }}
+          # Optional: Defaults to 'gpt-4o-mini' in script if not set
+          AZURE_DEPLOYMENT_NAME: ${{ secrets.AZURE_DEPLOYMENT_NAME }} 
+          
+        run: python analyze_pr.py
