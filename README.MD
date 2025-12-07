@@ -40,8 +40,8 @@ The following steps are required to set up the necessary Python environment for 
 
 1. **Clone the Repository:**
    ```
-   git clone https://github.com/atcgx/gn-agent-hub
-   cd gn-agent-hub
+   git clone https://github.com/atcgx/agent-hub
+   cd agent-hub
    ```
 
 2. **Create and Activate a Virtual Environment (Recommended):**
